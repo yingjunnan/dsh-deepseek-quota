@@ -7,11 +7,12 @@ A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harn
 ## Features
 
 - Bottom-right overlay card (registered into the frame-wide `shell.overlay` slot — additive, never blocks the app).
-- Shows **total balance**, availability, **granted** and **topped-up** balance.
-- Auto-refreshes every 60 s, plus a manual refresh button.
+- Shows **total balance**, availability, **current conversation cost**, **today's consumption**, and the **granted** / **topped-up** balance.
+- **Current conversation cost** (`当前对话费用`): the host prices every `assistant/message` with the official DeepSeek price table (incl. peak/off-peak since 2026-08-17; pricing engine ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing), MIT) and reports the current session's accumulated cost via `GET /api/deepseek-session-cost?sessionId=<id>`.
+- Auto-refreshes every 60 s (balance) / 5 s (conversation cost), plus a manual refresh button.
 - Follows the app's light/dark theme (`--dsw-*` tokens).
 - Explicit error states: missing API key, network failure, provider errors.
-- The API key never leaves your machine — the browser only talks to a local route (`GET /api/deepseek-balance`) that the host half registers.
+- The API key never leaves your machine — the browser only talks to local routes that the host half registers.
 
 ## Install
 
@@ -62,8 +63,9 @@ No other configuration needed.
 
 | Part | File | What it does |
 |---|---|---|
-| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance`; resolves the key via `ctx.credentials`, calls DeepSeek's `/user/balance`, forwards the JSON. |
-| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls the local route every 60 s. |
+| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance` (balance + today's consumption) and `GET /api/deepseek-session-cost?sessionId=<id>` (current conversation cost); subscribes `session/event` to price every `assistant/message`. |
+| Pricing | `lib/pricing.js` | Official DeepSeek price-table engine (policy timeline + peak/off-peak), ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing) (MIT). |
+| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls balance every 60 s and the current session's cost every 5 s. |
 | Composition | `cordis.patch.yml` | The `dsh.bundle` patch layer that inserts the loader entry. |
 
 ## Development
@@ -91,11 +93,12 @@ MIT
 ## 功能
 
 - 右下角悬浮卡片（注册在框架级 `shell.overlay` 槽位，纯叠加、不遮挡应用）。
-- 显示**总余额**、可用状态、**赠送余额**与**充值余额**、**今日已消费**。
-- 每 60 秒自动刷新，也可手动刷新。
+- 显示**总余额**、可用状态、**当前对话费用**、**今日已消费**、**赠送余额**与**充值余额**。
+- **当前对话费用**：宿主侧对每条 `assistant/message` 按官方价格表计价（含 2026-08-17 起峰谷定价；定价引擎移植自 [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing)，MIT），通过 `GET /api/deepseek-session-cost?sessionId=<id>` 返回当前会话累计费用。
+- 余额每 60 秒自动刷新、对话费用每 5 秒刷新，也可手动刷新。
 - 自动跟随应用浅色/深色主题（使用 `--dsw-*` 设计变量）。
 - 明确的错误状态：未配置 Key、网络失败、接口报错等。
-- API Key 不出本机：浏览器只访问本地路由 `GET /api/deepseek-balance`（由宿主侧注册）。
+- API Key 不出本机：浏览器只访问本地路由（由宿主侧注册）。
 
 ## 安装
 
@@ -146,8 +149,9 @@ DeepSeek 官方 API 没有开放用量查询接口，所以插件按优先级使
 
 | 部分 | 文件 | 作用 |
 |---|---|---|
-| 宿主侧 | `lib/index.js` | Cordis 插件（`inject: credentials, webServer`），注册 `GET /api/deepseek-balance`；通过 `ctx.credentials` 取 Key，调用 DeepSeek `/user/balance` 并透传 JSON。 |
-| 浏览器侧 | `lib/client.js` | `dsh.client` 网页包，把组件注册进 `shell.overlay`，每 60 秒轮询本地路由。 |
+| 宿主侧 | `lib/index.js` | Cordis 插件（`inject: credentials, webServer`），注册 `GET /api/deepseek-balance`（余额+今日消费）与 `GET /api/deepseek-session-cost?sessionId=<id>`（当前对话费用）；订阅 `session/event` 对每条 `assistant/message` 计价。 |
+| 定价 | `lib/pricing.js` | DeepSeek 官方价格引擎（政策时间表 + 峰谷定价），移植自 [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing)（MIT）。 |
+| 浏览器侧 | `lib/client.js` | `dsh.client` 网页包，把组件注册进 `shell.overlay`；余额每 60 秒轮询、当前会话费用每 5 秒轮询。 |
 | 组合层 | `cordis.patch.yml` | `dsh.bundle` 补丁层，插入加载项。 |
 
 ## 开发
