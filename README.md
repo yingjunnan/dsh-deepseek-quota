@@ -2,6 +2,8 @@
 
 A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) **web GUI** that shows your remaining **DeepSeek API quota (balance)** in a floating card pinned to the **bottom-right corner** of the page.
 
+![dsh-deepseek-quota 截图](docs/screenshot.png)
+
 `中文说明见下文。`
 
 ## Features
