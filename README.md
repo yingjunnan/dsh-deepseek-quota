@@ -1,0 +1,131 @@
+# dsh-deepseek-quota
+
+A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) **web GUI** that shows your remaining **DeepSeek API quota (balance)** in a floating card pinned to the **bottom-right corner** of the page.
+
+`中文说明见下文。`
+
+## Features
+
+- Bottom-right overlay card (registered into the frame-wide `shell.overlay` slot — additive, never blocks the app).
+- Shows **total balance**, availability, **granted** and **topped-up** balance.
+- Auto-refreshes every 60 s, plus a manual refresh button.
+- Follows the app's light/dark theme (`--dsw-*` tokens).
+- Explicit error states: missing API key, network failure, provider errors.
+- The API key never leaves your machine — the browser only talks to a local route (`GET /api/deepseek-balance`) that the host half registers.
+
+## Install
+
+Requires the DSH CLI and [pnpm](https://pnpm.io/installation).
+
+```sh
+dsh plugin --profile web add dsh-deepseek-quota
+```
+
+The package declares `dsh.bundle`, so `dsh plugin` automatically adds it to the profile's bundle layers (no manual patch editing). Then:
+
+1. Restart the web app: `dsh web` (bundle layers are read at boot).
+2. Open http://127.0.0.1:3080 and refresh the page.
+3. The balance card appears at the bottom-right.
+
+> Manual alternative: install the package into the profile's `node_modules` and add a loader entry to `~/.dsh/profiles/web/cordis.patch.yml`:
+>
+> ```yaml
+> - insert:
+>     - id: deepseek-quota
+>       name: dsh-deepseek-quota
+> ```
+
+## Configuration
+
+The plugin reads the **same API key the harness already uses**: `DEEPSEEK_API_KEY`, resolved through the credentials service (set it on the **Settings → Models** page; it is stored in `~/.dsh/.credentials.yaml`, or export it in the launching environment).
+
+No other configuration needed.
+
+## How it works
+
+| Part | File | What it does |
+|---|---|---|
+| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance`; resolves the key via `ctx.credentials`, calls DeepSeek's `/user/balance`, forwards the JSON. |
+| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls the local route every 60 s. |
+| Composition | `cordis.patch.yml` | The `dsh.bundle` patch layer that inserts the loader entry. |
+
+## Development
+
+```sh
+git clone <your-fork>
+cd dsh-deepseek-quota
+# edit lib/index.js (host) / lib/client.js (browser half)
+# install locally and test:
+dsh plugin --profile web add .
+```
+
+After changing `lib/client.js`, restart `dsh web` so the boot-graph hash (`rev`) regenerates, then hard-refresh the page.
+
+## License
+
+MIT
+
+---
+
+# 中文说明
+
+一个给 DeepSeek Harness（DSH）**网页界面**用的插件：在页面**右下角**悬浮显示你的 **DeepSeek API 额度（余额）**。
+
+## 功能
+
+- 右下角悬浮卡片（注册在框架级 `shell.overlay` 槽位，纯叠加、不遮挡应用）。
+- 显示**总余额**、可用状态、**赠送余额**与**充值余额**。
+- 每 60 秒自动刷新，也可手动刷新。
+- 自动跟随应用浅色/深色主题（使用 `--dsw-*` 设计变量）。
+- 明确的错误状态：未配置 Key、网络失败、接口报错等。
+- API Key 不出本机：浏览器只访问本地路由 `GET /api/deepseek-balance`（由宿主侧注册）。
+
+## 安装
+
+需要 DSH CLI 与 [pnpm](https://pnpm.io/installation)。
+
+```sh
+dsh plugin --profile web add dsh-deepseek-quota
+```
+
+该包声明了 `dsh.bundle`，`dsh plugin` 会自动把它加进 profile 的 bundle 层（无需手动改配置）。之后：
+
+1. 重启网页应用：`dsh web`（bundle 层在启动时读取）。
+2. 打开 http://127.0.0.1:3080 并刷新页面。
+3. 右下角即出现额度卡片。
+
+> 手动方式：把包放进 profile 的 `node_modules`，并在 `~/.dsh/profiles/web/cordis.patch.yml` 中加一条：
+>
+> ```yaml
+> - insert:
+>     - id: deepseek-quota
+>       name: dsh-deepseek-quota
+> ```
+
+## 配置
+
+插件读取的正是 harness 自己在用的那个 Key：`DEEPSEEK_API_KEY`（通过凭证服务解析；在 **设置 → 模型** 页面填写，存于 `~/.dsh/.credentials.yaml`，或在启动环境中导出）。无需其它配置。
+
+## 工作原理
+
+| 部分 | 文件 | 作用 |
+|---|---|---|
+| 宿主侧 | `lib/index.js` | Cordis 插件（`inject: credentials, webServer`），注册 `GET /api/deepseek-balance`；通过 `ctx.credentials` 取 Key，调用 DeepSeek `/user/balance` 并透传 JSON。 |
+| 浏览器侧 | `lib/client.js` | `dsh.client` 网页包，把组件注册进 `shell.overlay`，每 60 秒轮询本地路由。 |
+| 组合层 | `cordis.patch.yml` | `dsh.bundle` 补丁层，插入加载项。 |
+
+## 开发
+
+```sh
+git clone <你的仓库>
+cd dsh-deepseek-quota
+# 修改 lib/index.js（宿主）/ lib/client.js（浏览器侧）
+# 本地安装测试：
+dsh plugin --profile web add .
+```
+
+修改 `lib/client.js` 后需重启 `dsh web` 以重新生成引导哈希（`rev`），再强制刷新页面。
+
+## 协议
+
+MIT
