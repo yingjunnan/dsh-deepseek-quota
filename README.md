@@ -39,6 +39,23 @@ The package declares `dsh.bundle`, so `dsh plugin` automatically adds it to the 
 
 The plugin reads the **same API key the harness already uses**: `DEEPSEEK_API_KEY`, resolved through the credentials service (set it on the **Settings → Models** page; it is stored in `~/.dsh/.credentials.yaml`, or export it in the launching environment).
 
+### Today's consumption (`今日已消费`)
+
+The official DeepSeek API exposes no usage query endpoint, so the widget uses two sources, in order:
+
+1. **Official (preferred)** — the same date-filterable data the platform console shows. Configure the optional platform session token:
+
+   ```sh
+   # get the token: log in to https://platform.deepseek.com, open DevTools → Console, run:
+   #   JSON.parse(localStorage.getItem('userToken')).value
+   # then store it as a credential (e.g. add to ~/.dsh/.credentials.yaml):
+   #   DEEPSEEK_PLATFORM_TOKEN: <token>
+   ```
+
+   With the token set, the host queries `platform.deepseek.com/api/v0/usage/cost?month=&year=` and picks today's row. The card shows `今日已消费 ¥X.XX`.
+
+2. **Estimate (fallback)** — without the token, the host meters the balance (`max(0, day-opening balance − current)`), persisted under `~/.dsh/storages/deepseek-quota-day.json`. The card shows `今日约消费 ≈¥X.XX` so it is never mistaken for an official figure. Note the official usage page can also be filtered to "today" — the platform token unlocks that same data.
+
 No other configuration needed.
 
 ## How it works
@@ -69,12 +86,12 @@ MIT
 
 # 中文说明
 
-一个给 DeepSeek Harness（DSH）**网页界面**用的插件：在页面**右下角**悬浮显示你的 **DeepSeek API 额度（余额）**。
+一个给 DeepSeek Harness（DSH）**网页界面**用的插件：在页面**右下角**悬浮显示你的 **DeepSeek API 额度（余额）** 与 **今日消费**。
 
 ## 功能
 
 - 右下角悬浮卡片（注册在框架级 `shell.overlay` 槽位，纯叠加、不遮挡应用）。
-- 显示**总余额**、可用状态、**赠送余额**与**充值余额**。
+- 显示**总余额**、可用状态、**赠送余额**与**充值余额**、**今日已消费**。
 - 每 60 秒自动刷新，也可手动刷新。
 - 自动跟随应用浅色/深色主题（使用 `--dsw-*` 设计变量）。
 - 明确的错误状态：未配置 Key、网络失败、接口报错等。
@@ -104,7 +121,26 @@ dsh plugin --profile web add dsh-deepseek-quota
 
 ## 配置
 
-插件读取的正是 harness 自己在用的那个 Key：`DEEPSEEK_API_KEY`（通过凭证服务解析；在 **设置 → 模型** 页面填写，存于 `~/.dsh/.credentials.yaml`，或在启动环境中导出）。无需其它配置。
+插件读取的正是 harness 自己在用的那个 Key：`DEEPSEEK_API_KEY`（通过凭证服务解析；在 **设置 → 模型** 页面填写，存于 `~/.dsh/.credentials.yaml`，或在启动环境中导出）。
+
+### 今日消费（`今日已消费`）
+
+DeepSeek 官方 API 没有开放用量查询接口，所以插件按优先级使用两种来源：
+
+1. **官方数据（优先）**——与平台控制台相同的可按日期筛选的数据。需要配置可选的平台会话令牌：
+
+   ```sh
+   # 获取令牌：登录 https://platform.deepseek.com，打开 DevTools → Console，执行：
+   #   JSON.parse(localStorage.getItem('userToken')).value
+   # 然后把值写入凭证（例如追加到 ~/.dsh/.credentials.yaml）：
+   #   DEEPSEEK_PLATFORM_TOKEN: <令牌>
+   ```
+
+   配置后，宿主侧调用 `platform.deepseek.com/api/v0/usage/cost?month=&year=` 并取"今天"那一行。卡片显示 `今日已消费 ¥X.XX`。
+
+2. **估算（兜底）**——未配置令牌时，宿主侧按余额差值估算（`max(0, 当天期初余额 − 当前余额)`，状态存于 `~/.dsh/storages/deepseek-quota-day.json`）。卡片显示 `今日约消费 ≈¥X.XX`，避免被误认为官方数字。
+
+无需其它配置。
 
 ## 工作原理
 
