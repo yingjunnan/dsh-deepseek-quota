@@ -1,91 +1,10 @@
 # dsh-deepseek-quota
 
-A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) **web GUI** that shows your remaining **DeepSeek API quota (balance)** in a floating card pinned to the **bottom-right corner** of the page.
+A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) **web GUI** plugin: shows your remaining **DeepSeek API quota (balance)** and **today's consumption** in a floating card pinned to the **bottom-right corner** of the page.
 
 ![dsh-deepseek-quota 截图](docs/screenshot.png)
 
-`中文说明见下文。`
-
-## Features
-
-- Bottom-right overlay card (registered into the frame-wide `shell.overlay` slot — additive, never blocks the app).
-- Shows **total balance**, availability, **current conversation cost**, **today's consumption**, and the **granted** / **topped-up** balance.
-- **Current conversation cost** (`当前对话费用`): the host prices every `assistant/message` with the official DeepSeek price table (incl. peak/off-peak since 2026-08-17; pricing engine ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing), MIT) and reports the current session's accumulated cost via `GET /api/deepseek-session-cost?sessionId=<id>` — the whole conversation is replayed from its persisted log, so the figure includes history from before the plugin was installed. Hover the circled **ⓘ** next to the value to see the live formula with real numbers (`输入/缓存命中/输出 tokens × 单价 = 小计`, with the effective blended ¥/M rate).
-- Auto-refreshes every 60 s (balance) / 5 s (conversation cost), plus a manual refresh button.
-- **Peak/off-peak indicator** (`峰谷时段提示`): shows whether the current time falls in DeepSeek's **peak** (`高峰`), **off-peak** (`空闲`), or **flat** (`常规`) pricing window (Beijing time 09:00–12:00 / 14:00–18:00 since 2026-08-17), so you can tell when a run will cost more or less. Refreshes with the balance (60 s).
-- Follows the app's light/dark theme (`--dsw-*` tokens).
-- Explicit error states: missing API key, network failure, provider errors.
-- The API key never leaves your machine — the browser only talks to local routes that the host half registers.
-
-## Install
-
-Requires the DSH CLI and [pnpm](https://pnpm.io/installation).
-
-```sh
-dsh plugin --profile web add dsh-deepseek-quota
-```
-
-The package declares `dsh.bundle`, so `dsh plugin` automatically adds it to the profile's bundle layers (no manual patch editing). Then:
-
-1. Restart the web app: `dsh web` (bundle layers are read at boot).
-2. Open http://127.0.0.1:3080 and refresh the page.
-3. The balance card appears at the bottom-right.
-
-> Manual alternative: install the package into the profile's `node_modules` and add a loader entry to `~/.dsh/profiles/web/cordis.patch.yml`:
->
-> ```yaml
-> - insert:
->     - id: deepseek-quota
->       name: dsh-deepseek-quota
-> ```
-
-## Configuration
-
-The plugin reads the **same API key the harness already uses**: `DEEPSEEK_API_KEY`, resolved through the credentials service (set it on the **Settings → Models** page; it is stored in `~/.dsh/.credentials.yaml`, or export it in the launching environment).
-
-### Today's consumption (`今日已消费`)
-
-The official DeepSeek API exposes no usage query endpoint, so the widget uses two sources, in order:
-
-1. **Official (preferred)** — the same date-filterable data the platform console shows. Configure the optional platform session token:
-
-   ```sh
-   # get the token: log in to https://platform.deepseek.com, open DevTools → Console, run:
-   #   JSON.parse(localStorage.getItem('userToken')).value
-   # then store it as a credential (e.g. add to ~/.dsh/.credentials.yaml):
-   #   DEEPSEEK_PLATFORM_TOKEN: <token>
-   ```
-
-   With the token set, the host queries `platform.deepseek.com/api/v0/usage/cost?month=&year=` and picks today's row. The card shows `今日已消费 ¥X.XX`.
-
-2. **Estimate (fallback)** — without the token, the host meters the balance (`max(0, day-opening balance − current)`), persisted under `~/.dsh/storages/deepseek-quota-day.json`. The card shows `今日约消费 ≈¥X.XX` so it is never mistaken for an official figure. Note the official usage page can also be filtered to "today" — the platform token unlocks that same data.
-
-No other configuration needed.
-
-## How it works
-
-| Part | File | What it does |
-|---|---|---|
-| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance` (balance + today's consumption + the current peak/off-peak pricing period) and `GET /api/deepseek-session-cost?sessionId=<id>` (current conversation cost); subscribes `session/event` to price every `assistant/message`. |
-| Pricing | `lib/pricing.js` | Official DeepSeek price-table engine (policy timeline + peak/off-peak), ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing) (MIT). |
-| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls balance every 60 s (incl. the peak/off-peak badge) and the current session's cost every 5 s. |
-| Composition | `cordis.patch.yml` | The `dsh.bundle` patch layer that inserts the loader entry. |
-
-## Development
-
-```sh
-git clone <your-fork>
-cd dsh-deepseek-quota
-# edit lib/index.js (host) / lib/client.js (browser half)
-# install locally and test:
-dsh plugin --profile web add .
-```
-
-After changing `lib/client.js`, restart `dsh web` so the boot-graph hash (`rev`) regenerates, then hard-refresh the page.
-
-## License
-
-MIT
+> `中文文档在前，英文说明见下文。` / Chinese docs first, English below.
 
 ---
 
@@ -106,15 +25,19 @@ MIT
 
 ## 安装
 
-需要 DSH CLI 与 [pnpm](https://pnpm.io/installation)。
+需要 [pnpm](https://pnpm.io/installation)。
 
 ```sh
+# 已安装 dsh CLI：
 dsh plugin --profile web add dsh-deepseek-quota
+
+# 未安装 dsh CLI（例如通过 npx 启动）：
+npx @deepseek-ai/dsh plugin --profile web add dsh-deepseek-quota
 ```
 
 该包声明了 `dsh.bundle`，`dsh plugin` 会自动把它加进 profile 的 bundle 层（无需手动改配置）。之后：
 
-1. 重启网页应用：`dsh web`（bundle 层在启动时读取）。
+1. 重启网页应用：`dsh web`（若无 dsh CLI，用 `npx @deepseek-ai/dsh web`；bundle 层在启动时读取）。
 2. 打开 http://127.0.0.1:3080 并刷新页面。
 3. 右下角即出现额度卡片。
 
@@ -165,11 +88,102 @@ git clone <你的仓库>
 cd dsh-deepseek-quota
 # 修改 lib/index.js（宿主）/ lib/client.js（浏览器侧）
 # 本地安装测试：
-dsh plugin --profile web add .
+dsh plugin --profile web add .          # 无 dsh CLI 时：npx @deepseek-ai/dsh plugin --profile web add .
 ```
 
-修改 `lib/client.js` 后需重启 `dsh web` 以重新生成引导哈希（`rev`），再强制刷新页面。
+修改 `lib/client.js` 后需重启 `dsh web`（无 dsh CLI 时用 `npx @deepseek-ai/dsh web`）以重新生成引导哈希（`rev`），再强制刷新页面。
 
 ## 协议
+
+MIT
+
+---
+
+# English
+
+A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) **web GUI** that shows your remaining **DeepSeek API quota (balance)** in a floating card pinned to the **bottom-right corner** of the page.
+
+## Features
+
+- Bottom-right overlay card (registered into the frame-wide `shell.overlay` slot — additive, never blocks the app).
+- Shows **total balance**, availability, **current conversation cost**, **today's consumption**, and the **granted** / **topped-up** balance.
+- **Current conversation cost** (`当前对话费用`): the host prices every `assistant/message` with the official DeepSeek price table (incl. peak/off-peak since 2026-08-17; pricing engine ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing), MIT) and reports the current session's accumulated cost via `GET /api/deepseek-session-cost?sessionId=<id>` — the whole conversation is replayed from its persisted log, so the figure includes history from before the plugin was installed. Hover the circled **ⓘ** next to the value to see the live formula with real numbers (`输入/缓存命中/输出 tokens × 单价 = 小计`, with the effective blended ¥/M rate).
+- Auto-refreshes every 60 s (balance) / 5 s (conversation cost), plus a manual refresh button.
+- **Peak/off-peak indicator** (`峰谷时段提示`): shows whether the current time falls in DeepSeek's **peak** (`高峰`), **off-peak** (`空闲`), or **flat** (`常规`) pricing window (Beijing time 09:00–12:00 / 14:00–18:00 since 2026-08-17), so you can tell when a run will cost more or less. Refreshes with the balance (60 s).
+- Follows the app's light/dark theme (`--dsw-*` tokens).
+- Explicit error states: missing API key, network failure, provider errors.
+- The API key never leaves your machine — the browser only talks to local routes that the host half registers.
+
+## Install
+
+Requires [pnpm](https://pnpm.io/installation).
+
+```sh
+# With the dsh CLI installed:
+dsh plugin --profile web add dsh-deepseek-quota
+
+# Without the dsh CLI installed (e.g. running via npx):
+npx @deepseek-ai/dsh plugin --profile web add dsh-deepseek-quota
+```
+
+The package declares `dsh.bundle`, so `dsh plugin` automatically adds it to the profile's bundle layers (no manual patch editing). Then:
+
+1. Restart the web app: `dsh web` (or `npx @deepseek-ai/dsh web` without the CLI; bundle layers are read at boot).
+2. Open http://127.0.0.1:3080 and refresh the page.
+3. The balance card appears at the bottom-right.
+
+> Manual alternative: install the package into the profile's `node_modules` and add a loader entry to `~/.dsh/profiles/web/cordis.patch.yml`:
+>
+> ```yaml
+> - insert:
+>     - id: deepseek-quota
+>       name: dsh-deepseek-quota
+> ```
+
+## Configuration
+
+The plugin reads the **same API key the harness already uses**: `DEEPSEEK_API_KEY`, resolved through the credentials service (set it on the **Settings → Models** page; it is stored in `~/.dsh/.credentials.yaml`, or export it in the launching environment).
+
+### Today's consumption (`今日已消费`)
+
+The official DeepSeek API exposes no usage query endpoint, so the widget uses two sources, in order:
+
+1. **Official (preferred)** — the same date-filterable data the platform console shows. Configure the optional platform session token:
+
+   ```sh
+   # get the token: log in to https://platform.deepseek.com, open DevTools → Console, run:
+   #   JSON.parse(localStorage.getItem('userToken')).value
+   # then store it as a credential (e.g. add to ~/.dsh/.credentials.yaml):
+   #   DEEPSEEK_PLATFORM_TOKEN: <token>
+   ```
+
+   With the token set, the host queries `platform.deepseek.com/api/v0/usage/cost?month=&year=` and picks today's row. The card shows `今日已消费 ¥X.XX`.
+
+2. **Estimate (fallback)** — without the token, the host meters the balance (`max(0, day-opening balance − current)`), persisted under `~/.dsh/storages/deepseek-quota-day.json`. The card shows `今日约消费 ≈¥X.XX` so it is never mistaken for an official figure. Note the official usage page can also be filtered to "today" — the platform token unlocks that same data.
+
+No other configuration needed.
+
+## How it works
+
+| Part | File | What it does |
+|---|---|---|
+| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance` (balance + today's consumption + the current peak/off-peak pricing period) and `GET /api/deepseek-session-cost?sessionId=<id>` (current conversation cost); subscribes `session/event` to price every `assistant/message`. |
+| Pricing | `lib/pricing.js` | Official DeepSeek price-table engine (policy timeline + peak/off-peak), ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing) (MIT). |
+| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls balance every 60 s (incl. the peak/off-peak badge) and the current session's cost every 5 s. |
+| Composition | `cordis.patch.yml` | The `dsh.bundle` patch layer that inserts the loader entry. |
+
+## Development
+
+```sh
+git clone <your-fork>
+cd dsh-deepseek-quota
+# edit lib/index.js (host) / lib/client.js (browser half)
+# install locally and test:
+dsh plugin --profile web add .          # without the CLI: npx @deepseek-ai/dsh plugin --profile web add .
+```
+
+After changing `lib/client.js`, restart `dsh web` (or `npx @deepseek-ai/dsh web`) so the boot-graph hash (`rev`) regenerates, then hard-refresh the page.
+
+## License
 
 MIT
