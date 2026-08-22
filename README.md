@@ -12,6 +12,7 @@ A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harn
 - Shows **total balance**, availability, **current conversation cost**, **today's consumption**, and the **granted** / **topped-up** balance.
 - **Current conversation cost** (`当前对话费用`): the host prices every `assistant/message` with the official DeepSeek price table (incl. peak/off-peak since 2026-08-17; pricing engine ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing), MIT) and reports the current session's accumulated cost via `GET /api/deepseek-session-cost?sessionId=<id>` — the whole conversation is replayed from its persisted log, so the figure includes history from before the plugin was installed. Hover the circled **ⓘ** next to the value to see the live formula with real numbers (`输入/缓存命中/输出 tokens × 单价 = 小计`, with the effective blended ¥/M rate).
 - Auto-refreshes every 60 s (balance) / 5 s (conversation cost), plus a manual refresh button.
+- **Peak/off-peak indicator** (`峰谷时段提示`): shows whether the current time falls in DeepSeek's **peak** (`高峰`), **off-peak** (`空闲`), or **flat** (`常规`) pricing window (Beijing time 09:00–12:00 / 14:00–18:00 since 2026-08-17), so you can tell when a run will cost more or less. Refreshes with the balance (60 s).
 - Follows the app's light/dark theme (`--dsw-*` tokens).
 - Explicit error states: missing API key, network failure, provider errors.
 - The API key never leaves your machine — the browser only talks to local routes that the host half registers.
@@ -65,9 +66,9 @@ No other configuration needed.
 
 | Part | File | What it does |
 |---|---|---|
-| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance` (balance + today's consumption) and `GET /api/deepseek-session-cost?sessionId=<id>` (current conversation cost); subscribes `session/event` to price every `assistant/message`. |
+| Host half | `lib/index.js` | Cordis plugin (`inject: credentials, webServer`) registering `GET /api/deepseek-balance` (balance + today's consumption + the current peak/off-peak pricing period) and `GET /api/deepseek-session-cost?sessionId=<id>` (current conversation cost); subscribes `session/event` to price every `assistant/message`. |
 | Pricing | `lib/pricing.js` | Official DeepSeek price-table engine (policy timeline + peak/off-peak), ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing) (MIT). |
-| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls balance every 60 s and the current session's cost every 5 s. |
+| Browser half | `lib/client.js` | `dsh.client` web bundle registering the widget into `shell.overlay`; polls balance every 60 s (incl. the peak/off-peak badge) and the current session's cost every 5 s. |
 | Composition | `cordis.patch.yml` | The `dsh.bundle` patch layer that inserts the loader entry. |
 
 ## Development
@@ -98,6 +99,7 @@ MIT
 - 显示**总余额**、可用状态、**当前对话费用**、**今日已消费**、**赠送余额**与**充值余额**。
 - **当前对话费用**：宿主侧对每条 `assistant/message` 按官方价格表计价（含 2026-08-17 起峰谷定价；定价引擎移植自 [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing)，MIT），通过 `GET /api/deepseek-session-cost?sessionId=<id>` 返回当前会话累计费用——按持久化日志全量回放，包含安装前（重启前）的历史。把鼠标放到费用后面的**圆圈叹号 ⓘ** 上，会显示代入真实数值的计算公式（输入/缓存命中/输出 tokens × 单价 = 小计，单价为加权有效价 ¥/M）。
 - 余额每 60 秒自动刷新、对话费用每 5 秒刷新，也可手动刷新。
+- **峰谷时段提示**：显示当前处于 DeepSeek 的**高峰**（09:00–12:00 / 14:00–18:00，北京时间）还是**空闲**时段（2026-08-17 起），让你知道现在跑模型更贵还是更便宜；随余额每 60 秒刷新。
 - 自动跟随应用浅色/深色主题（使用 `--dsw-*` 设计变量）。
 - 明确的错误状态：未配置 Key、网络失败、接口报错等。
 - API Key 不出本机：浏览器只访问本地路由（由宿主侧注册）。
@@ -151,9 +153,9 @@ DeepSeek 官方 API 没有开放用量查询接口，所以插件按优先级使
 
 | 部分 | 文件 | 作用 |
 |---|---|---|
-| 宿主侧 | `lib/index.js` | Cordis 插件（`inject: credentials, webServer`），注册 `GET /api/deepseek-balance`（余额+今日消费）与 `GET /api/deepseek-session-cost?sessionId=<id>`（当前对话费用）；订阅 `session/event` 对每条 `assistant/message` 计价。 |
+| 宿主侧 | `lib/index.js` | Cordis 插件（`inject: credentials, webServer`），注册 `GET /api/deepseek-balance`（余额+今日消费+当前峰谷计价时段）与 `GET /api/deepseek-session-cost?sessionId=<id>`（当前对话费用）；订阅 `session/event` 对每条 `assistant/message` 计价。 |
 | 定价 | `lib/pricing.js` | DeepSeek 官方价格引擎（政策时间表 + 峰谷定价），移植自 [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing)（MIT）。 |
-| 浏览器侧 | `lib/client.js` | `dsh.client` 网页包，把组件注册进 `shell.overlay`；余额每 60 秒轮询、当前会话费用每 5 秒轮询。 |
+| 浏览器侧 | `lib/client.js` | `dsh.client` 网页包，把组件注册进 `shell.overlay`；余额每 60 秒轮询（含峰谷时段徽章）、当前会话费用每 5 秒轮询。 |
 | 组合层 | `cordis.patch.yml` | `dsh.bundle` 补丁层，插入加载项。 |
 
 ## 开发

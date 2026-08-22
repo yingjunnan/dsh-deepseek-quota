@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepseek-quota",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "DeepSeek API quota widget for the dsh web GUI: shows remaining DeepSeek API balance in a floating card pinned to the bottom-right corner (shell.overlay slot).",
   "type": "module",
   "main": "lib/index.js",
