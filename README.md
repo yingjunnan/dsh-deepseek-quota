@@ -19,6 +19,7 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) **we
 - **当前对话费用**：宿主侧对每条 `assistant/message` 按官方价格表计价（含 2026-08-17 起峰谷定价；定价引擎移植自 [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing)，MIT），通过 `GET /api/deepseek-session-cost?sessionId=<id>` 返回当前会话累计费用——按持久化日志全量回放，包含安装前（重启前）的历史。把鼠标放到费用后面的**圆圈叹号 ⓘ** 上，会显示代入真实数值的计算公式（输入/缓存命中/输出 tokens × 单价 = 小计，单价为加权有效价 ¥/M）。
 - 余额每 60 秒自动刷新、对话费用每 5 秒刷新，也可手动刷新。
 - **峰谷时段提示**：显示当前处于 DeepSeek 的**高峰**（工作日 09:00–12:00 / 14:00–18:00，北京时间）还是**空闲**时段（2026-08-17 起；**周六、周日全天空闲**），让你知道现在跑模型更贵还是更便宜；随余额每 60 秒刷新。
+- **可折叠为小钱包图标**：点卡头右下角的箭头即可把卡片收成右下角的一个**小钱包图标**（点击可展开）；折叠态下钱包图标会以颜色标识当前峰谷（高峰=红、空闲=绿、常规=灰）或错误状态，颜色随余额每 60 秒刷新。
 - 自动跟随应用浅色/深色主题（使用 `--dsw-*` 设计变量）。
 - 明确的错误状态：未配置 Key、网络失败、接口报错等。
 - API Key 不出本机：浏览器只访问本地路由（由宿主侧注册）。
@@ -110,6 +111,7 @@ A plugin for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harn
 - **Current conversation cost** (`当前对话费用`): the host prices every `assistant/message` with the official DeepSeek price table (incl. peak/off-peak since 2026-08-17; pricing engine ported from [dsh-web-billing](https://github.com/bpc-oss/dsh-web-billing), MIT) and reports the current session's accumulated cost via `GET /api/deepseek-session-cost?sessionId=<id>` — the whole conversation is replayed from its persisted log, so the figure includes history from before the plugin was installed. Hover the circled **ⓘ** next to the value to see the live formula with real numbers (`输入/缓存命中/输出 tokens × 单价 = 小计`, with the effective blended ¥/M rate).
 - Auto-refreshes every 60 s (balance) / 5 s (conversation cost), plus a manual refresh button.
 - **Peak/off-peak indicator** (`峰谷时段提示`): shows whether the current time falls in DeepSeek's **peak** (`高峰`), **off-peak** (`空闲`), or **flat** (`常规`) pricing window (weekdays 09:00–12:00 / 14:00–18:00 Beijing time since 2026-08-17; **weekends are off-peak all day**), so you can tell when a run will cost more or less. Refreshes with the balance (60 s).
+- **Collapsible to a small wallet icon**: click the chevron in the card header to collapse the card into a small **wallet icon** at the bottom-right (click to expand); in the collapsed state the icon is tinted by the current peak/off-peak state (peak = red, off-peak = green, flat = gray) or the error state, refreshed with the balance (60 s).
 - Follows the app's light/dark theme (`--dsw-*` tokens).
 - Explicit error states: missing API key, network failure, provider errors.
 - The API key never leaves your machine — the browser only talks to local routes that the host half registers.
